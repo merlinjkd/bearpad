@@ -19,7 +19,6 @@
 		spellLang?: string;
 		cursorBlink?: boolean;
 		textColor?: string;
-		defaultFormat?: 'txt' | 'md';
 	}
 
 	let {
@@ -314,28 +313,6 @@
 						>Reset</Button
 					>
 				</div>
-			</div>
-
-			<div class="field flex flex-col gap-2">
-				<label class="text-[0.8125em] font-medium text-[#aaaaaa]" for="default-format-select"
-					>Default File Format</label
-				>
-				<Select.Root
-					type="single"
-					value={settings.defaultFormat || 'txt'}
-					onValueChange={(v) => onChange({ defaultFormat: v as 'txt' | 'md' })}
-				>
-					<Select.Trigger
-						class="w-full bg-secondary dark:bg-secondary text-[0.8125em]"
-						id="default-format-select"
-					>
-						<Select.Value />
-					</Select.Trigger>
-					<Select.Content portalProps={{ to: sheetEl }}>
-						<Select.Item value="txt" label="Text (.txt)">Text (.txt)</Select.Item>
-						<Select.Item value="md" label="Markdown (.md)">Markdown (.md)</Select.Item>
-					</Select.Content>
-				</Select.Root>
 			</div>
 		</div>
 

@@ -1,17 +1,14 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { EditorView, keymap, ViewPlugin, Decoration, drawSelection, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-	import { EditorState, Compartment, StateEffect, StateField, RangeSetBuilder, Prec } from '@codemirror/state';
+	import { EditorState, Compartment, StateEffect, StateField, Prec } from '@codemirror/state';
 	import { defaultKeymap, history, historyKeymap, undo, redo, indentWithTab } from '@codemirror/commands';
-	import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-	import { syntaxHighlighting, syntaxTree } from '@codemirror/language';
 	import { searchKeymap, search, highlightSelectionMatches, openSearchPanel, selectMatches, replaceAll } from '@codemirror/search';
 	import { autocompletion, completionKeymap } from '@codemirror/autocomplete';
 	import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 	import { invoke } from '@tauri-apps/api/core';
-	import { transformCase, toggleCheckboxLine, type TransformType } from './commands';
+	import { transformCase, type TransformType } from './commands';
 	import { toPlainText, htmlToText, normalizePasted } from './clipboard';
-	import { markdownHighlight } from './highlighting';
 
 	function syncDirty(dirty: boolean) {
 		onDirtyChange?.(dirty);
@@ -29,7 +26,6 @@
 		findAll: () => void;
 		replaceAllMatches: () => void;
 		transformSelection: (type: 'lowercase' | 'uppercase' | 'propercase') => void;
-		toggleCheckbox: () => void;
 		markSaved: () => void;
 		isDirty: () => boolean;
 		getContent: () => string;
@@ -88,7 +84,7 @@
 			? EditorView.theme({
 					'& .cm-content': { color: `${c} !important` },
 					// cover plain text and non-link tokens but keep links + errors on theme colors
-					'& .cm-content span:not(.bp-link):not(.bp-link *)': { color: `${c} !important` },
+					'& .cm-content span': { color: `${c} !important` },
 					'& .cm-content .cm-spell-error': { color: '#80DEEA !important' },
 				})
 			: [];
@@ -98,42 +94,6 @@
 	// order between StyleModule mounts is not reliably later — important wins.
 	const cursorBlinkStyle = (blink: boolean) =>
 		blink ? [] : EditorView.theme({ '&.cm-focused > .cm-scroller > .cm-cursorLayer': { animation: 'none !important' } });
-
-	// ─── link color (dark themes) ─────────────────────────
-	// Bulletproof override: mark every markdown Link node with our own
-	// stable class via a decoration plugin, then color it with theme CSS
-	// (higher specificity than any HighlightStyle rule, no reliance on
-	// module ordering). Works identically on every platform/build.
-	const linkMark = Decoration.mark({ class: 'bp-link' });
-	const linkClassPlugin = ViewPlugin.fromClass(
-		class {
-			decorations: DecorationSet;
-			constructor(view: EditorView) {
-				this.decorations = this.build(view);
-			}
-			update(update: ViewUpdate) {
-				if (update.docChanged || update.viewportChanged) {
-					this.decorations = this.build(update.view);
-				}
-			}
-			build(view: EditorView): DecorationSet {
-				const builder = new RangeSetBuilder<Decoration>();
-				syntaxTree(view.state).iterate({
-					enter: (node) => {
-						if (node.name === 'Link' || node.name === 'URL') {
-							builder.add(node.from, node.to, linkMark);
-						}
-					},
-				});
-				return builder.finish();
-			}
-		},
-		{ decorations: (v) => v.decorations }
-	);
-	const darkLinkOverride = {
-		'.cm-content .bp-link': { color: '#80DEEA !important' },
-		'.cm-content .bp-link *': { color: '#80DEEA !important' },
-	};
 
 	const setSpellErrors = StateEffect.define<{ from: number; to: number }[]>();
 	const recheckSpell = StateEffect.define<null>();
@@ -273,7 +233,6 @@
 			            '.cm-content ::selection, .cm-content::selection': { color: '#ffffff' },
 			'.cm-matchingBracket': { backgroundColor: '#4b4b4b' },
 			...searchPanelDark,
-			...darkLinkOverride,
 			...spellSquiggle('#80DEEA'),
 		});
 	}
@@ -313,25 +272,6 @@
 		}
 	}
 
-	function toggleCheckboxes(view: EditorView): boolean {
-		const { state } = view;
-		const sel = state.selection.main;
-		const firstLine = state.doc.lineAt(sel.from).number;
-		let lastLine = state.doc.lineAt(sel.to).number;
-		// A selection that ends exactly at the start of a line does not include
-		// that line — otherwise selecting three full lines would also flip a fourth.
-		if (sel.to > sel.from && state.doc.lineAt(sel.to).from === sel.to) lastLine--;
-		const changes: { from: number; to: number; insert: string }[] = [];
-		for (let n = firstLine; n <= lastLine; n++) {
-			const line = state.doc.line(n);
-			const next = toggleCheckboxLine(line.text);
-			if (next !== line.text) changes.push({ from: line.from, to: line.to, insert: next });
-		}
-		if (!changes.length) return false;
-		view.dispatch({ changes });
-		return true;
-	}
-
 	function createEditor() {
 		const state = EditorState.create({
 			doc,
@@ -364,12 +304,9 @@
 			),
 			history(),
 				drawSelection(),
-				keymap.of([{ key: 'Mod-Shift-t', run: toggleCheckboxes }, indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...completionKeymap]),
+				keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...completionKeymap]),
 				search({ top: true }),
 				highlightSelectionMatches(),
-				markdown({ base: markdownLanguage }),
-				linkClassPlugin,
-				syntaxHighlighting(markdownHighlight),
 				blinkCompartment.of(cursorBlinkStyle(cursorBlink)),
 				textColorCompartment.of(textColorStyle(textColor)),
 				autocompletion(),
@@ -610,10 +547,6 @@
 					const text = getSelectedText();
 					if (!text) return;
 					replaceSelection(transformCase(text, type));
-				},
-
-				toggleCheckbox: () => {
-					toggleCheckboxes(view);
 				},
 
 				markSaved: () => {

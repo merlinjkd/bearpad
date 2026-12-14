@@ -13,7 +13,7 @@ import {
 	FilePlus, FolderOpen, Save, Info, Power, History, ChevronRight,
 	Undo2, Redo2, Scissors, Copy, ClipboardPaste, Search, TextSelect,
 	ZoomIn, ZoomOut, RotateCcw, Moon, Sun, WrapText, SpellCheck,
-	CaseLower, CaseUpper, CaseSensitive, SquareCheck,
+	CaseLower, CaseUpper, CaseSensitive,
 } from 'lucide-svelte';
 
 	import { editorCommands } from './lib/commands';
@@ -27,16 +27,7 @@ import {
 
 	type Theme = 'dark' | 'light' | 'system';
 
-	const FILTERS = [
-		{ name: 'Text', extensions: ['txt'] },
-		{ name: 'Markdown', extensions: ['md'] },
-	];
-
-	// Put the chosen default format first so the native save dialog presets it.
-	function prioritizedFilters(f: 'txt' | 'md') {
-		if (f === 'md') return [FILTERS[1], FILTERS[0]];
-		return FILTERS;
-	}
+	const FILTERS = [{ name: 'Text', extensions: ['txt'] }];
 
 	interface TabState {
 		id: number;
@@ -75,7 +66,6 @@ import {
 	let spellLang = $state('en_US');
 	let cursorBlink = $state(false);
 	let textColor = $state('');
-	let defaultFormat = $state<'txt' | 'md'>('txt');
 
 	// File > Open Recent. Persisted alongside the other settings; file paths, most
 	// recently opened first. Five entries, as specified.
@@ -196,8 +186,6 @@ import {
 				{ ...menuItem('lowercase'), icon: CaseLower },
 				{ ...menuItem('uppercase'), icon: CaseUpper },
 				{ ...menuItem('propercase'), icon: CaseSensitive },
-				{ separator: true },
-				{ ...menuItem('checkbox'), icon: SquareCheck },
 			],
 		},
 	];
@@ -433,8 +421,8 @@ import {
 		const tab = activeTab();
 		if (!tab) return;
 		const selected = await showSaveDialog({
-			filters: prioritizedFilters(defaultFormat),
-			defaultPath: `untitled.${defaultFormat}`,
+			filters: FILTERS,
+			defaultPath: 'untitled.txt',
 		});
 		if (!selected) return;
 		const path = selected as string;
@@ -497,7 +485,6 @@ import {
 			if (s.spellLang) spellLang = s.spellLang;
 			if (s.cursorBlink != null) cursorBlink = s.cursorBlink;
 			if (s.textColor) textColor = s.textColor;
-			if (s.defaultFormat === 'md' || s.defaultFormat === 'txt') defaultFormat = s.defaultFormat;
 			if (Array.isArray(s.recentFiles)) {
 				recentFiles = s.recentFiles.filter((p: unknown) => typeof p === 'string');
 			}
@@ -508,7 +495,7 @@ import {
 	async function saveSettings() {
 		try {
 			await invoke('write_settings', {
-				json: JSON.stringify({ theme, fontSize, uiFontSize, fontFamily, wordWrap, spellcheck, spellLang, cursorBlink, textColor, defaultFormat, recentFiles }),
+				json: JSON.stringify({ theme, fontSize, uiFontSize, fontFamily, wordWrap, spellcheck, spellLang, cursorBlink, textColor, recentFiles }),
 			});
 		} catch (e) {
 			console.error('Failed to save settings:', e);
@@ -533,7 +520,7 @@ import {
 	}
 
 	function handleSettingsChange(
-		patch: Partial<{ theme: Theme; fontSize: number; uiFontSize: number; fontFamily: string; wordWrap: boolean; spellcheck: boolean; spellLang: string; cursorBlink: boolean; textColor: string; defaultFormat: 'txt' | 'md' }>,
+		patch: Partial<{ theme: Theme; fontSize: number; uiFontSize: number; fontFamily: string; wordWrap: boolean; spellcheck: boolean; spellLang: string; cursorBlink: boolean; textColor: string }>,
 	) {
 		if (patch.theme !== undefined) theme = patch.theme;
 		if (patch.fontSize !== undefined) fontSize = patch.fontSize;
@@ -544,7 +531,6 @@ import {
 		if (patch.spellLang !== undefined) spellLang = patch.spellLang;
 		if (patch.cursorBlink !== undefined) cursorBlink = patch.cursorBlink;
 		if (patch.textColor !== undefined) textColor = patch.textColor;
-		if (patch.defaultFormat !== undefined) defaultFormat = patch.defaultFormat;
 		resolveTheme();
 		saveSettings();
 	}
@@ -632,14 +618,6 @@ import {
 					disabled: !hasSelection,
 					onClick: () => {
 						cmds.propercase.run();
-						hideMenu();
-					},
-				},
-				{
-					label: cmds.checkbox.label,
-					shortcut: cmds.checkbox.shortcut?.(),
-					onClick: () => {
-						cmds.checkbox.run();
 						hideMenu();
 					},
 				},
@@ -1060,7 +1038,7 @@ import {
 
 	{#if showSettings}
 		<SettingsModal
-			settings={{ theme, fontSize, uiFontSize, fontFamily, wordWrap, spellcheck, spellLang, cursorBlink, textColor, defaultFormat }}
+			settings={{ theme, fontSize, uiFontSize, fontFamily, wordWrap, spellcheck, spellLang, cursorBlink, textColor }}
 			onChange={handleSettingsChange}
 			onClose={closeSettings}
 		/>
@@ -1082,7 +1060,7 @@ import {
 				<h2 class="about-name m-0 text-[18px] font-semibold text-menu-text">BearPad</h2>
 				<p class="about-version m-0 text-[14px] text-[#888]">Version {appVersion}</p>
 				<p class="about-desc mt-1 mb-3 mx-0 w-full text-[13px] text-[#999] text-left leading-[1.4]">
-					A small fast cross platform text and markdown editor. It features Scalable Fonts and UI, Text Transformation, Find and Replace, Multiple Tabs and Autosave.
+					A small fast cross platform text editor. It features Scalable Fonts and UI, Text Transformation, Find and Replace, Multiple Tabs and Autosave.
 				</p>
 				<button class="about-ok py-1.5 px-7 border-0 rounded-md bg-[#094771] text-white text-[14px] cursor-pointer hover:bg-[#0a5a8f]" onclick={closeAbout}>OK</button>
 			</div>

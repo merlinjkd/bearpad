@@ -1,6 +1,6 @@
 # BearPad
 
-A fast, local-first markdown/text editor for macOS, Windows, and Linux. Built with Tauri 2, Svelte 5, and CodeMirror 6.
+A fast, local-first plain-text (.txt) editor for macOS, Windows, and Linux. Built with Tauri 2, Svelte 5, and CodeMirror 6. Markdown has moved to its sibling app, BearMark.
 
 ## Why I built this
 
@@ -8,6 +8,7 @@ I am a Web Designer / Developer. I constantly have to Cut and Paste plain text b
 
 ## Features
 
+- Text only: open, save, and new files are `.txt`
 - Multi-tab editing with per-tab dirty tracking
 - English spellcheck (Hunspell) with squiggly underlines; skips code/URLs; add-to-dictionary via right-click (persisted to `custom_words.txt`)
 - Case transforms: lowercase / UPPERCASE / Title Case (apostrophe-aware) from the Text menu or right-click, selection-gated
