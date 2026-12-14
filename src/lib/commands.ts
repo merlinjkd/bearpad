@@ -10,6 +10,26 @@ export function transformCase(text: string, type: TransformType): string {
 	return text.toLowerCase().replace(/\b(?<!['\u2019])\w/g, (c) => c.toUpperCase());
 }
 
+// Toggle a markdown task checkbox on one line. Pure so it is testable without
+// an EditorView:
+//   "- [ ] task"  -> "- [x] task"     (and back)
+//   "- bullet"    -> "- [ ] bullet"
+//   "plain text"  -> "- [ ] plain text"
+//   ""            -> "- [ ] "
+export function toggleCheckboxLine(text: string): string {
+	const box = text.match(/^(\s*)([-*+])\s+\[( |x|X)\]\s?/);
+	if (box) {
+		const mark = box[3] === ' ' ? 'x' : ' ';
+		return `${box[1]}${box[2]} [${mark}] ${text.slice(box[0].length)}`;
+	}
+	const bullet = text.match(/^(\s*)([-*+])\s+/);
+	if (bullet) {
+		return `${bullet[1]}${bullet[2]} [ ] ${text.slice(bullet[0].length)}`;
+	}
+	const lead = text.match(/^\s*/)![0];
+	return `${lead}- [ ] ${text.slice(lead.length)}`;
+}
+
 export interface Command {
 	label: string;
 	shortcut?: () => string;
@@ -28,6 +48,7 @@ type EditorLike = Pick<
 	| 'undo'
 	| 'redo'
 	| 'handleSelectAll'
+	| 'toggleCheckbox'
 	| 'openFind'
 	| 'findAll'
 	| 'replaceAllMatches'
@@ -49,6 +70,7 @@ export function editorCommands(ed: () => EditorLike | null): CommandMap {
 		copy: { label: 'Copy', shortcut: () => mod + 'C', run: () => sel()?.handleCopy() },
 		paste: { label: 'Paste', shortcut: () => mod + 'V', run: () => sel()?.handlePaste() },
 		selectAll: { label: 'Select All', shortcut: () => mod + 'A', run: () => sel()?.handleSelectAll() },
+		checkbox: { label: 'Toggle Checkbox', shortcut: () => (isMac ? '⇧⌘' : 'Ctrl+Shift+') + 'T', run: () => sel()?.toggleCheckbox() },
 		find: { label: 'Find & Replace...', shortcut: () => mod + 'F', run: () => sel()?.openFind() },
 		findAll: { label: 'Find All', shortcut: () => (isMac ? '⇧⌘' : 'Ctrl+Shift+') + 'L', run: () => sel()?.findAll() },
 		replaceAllMatches: { label: 'Replace All', run: () => sel()?.replaceAllMatches() },

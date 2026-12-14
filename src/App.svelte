@@ -11,9 +11,9 @@ import { listen } from '@tauri-apps/api/event';
 	import bearpawDark from './assets/bearpaw-dark.png';
 import {
 	FilePlus, FolderOpen, Save, Info, Power, History, ChevronRight,
-	Undo2, Redo2, Scissors, Copy, ClipboardPaste, Search,
+	Undo2, Redo2, Scissors, Copy, ClipboardPaste, Search, TextSelect,
 	ZoomIn, ZoomOut, RotateCcw, Moon, Sun, WrapText, SpellCheck,
-	CaseLower, CaseUpper, CaseSensitive,
+	CaseLower, CaseUpper, CaseSensitive, SquareCheck,
 } from 'lucide-svelte';
 
 	import { editorCommands } from './lib/commands';
@@ -150,6 +150,8 @@ import {
 				{ ...menuItem('copy'), icon: Copy },
 				{ ...menuItem('paste'), icon: ClipboardPaste },
 				{ separator: true },
+				{ ...menuItem('selectAll'), icon: TextSelect },
+				{ separator: true },
 				{ ...menuItem('find'), icon: Search },
 			],
 		},
@@ -194,6 +196,8 @@ import {
 				{ ...menuItem('lowercase'), icon: CaseLower },
 				{ ...menuItem('uppercase'), icon: CaseUpper },
 				{ ...menuItem('propercase'), icon: CaseSensitive },
+				{ separator: true },
+				{ ...menuItem('checkbox'), icon: SquareCheck },
 			],
 		},
 	];
@@ -631,6 +635,14 @@ import {
 						hideMenu();
 					},
 				},
+				{
+					label: cmds.checkbox.label,
+					shortcut: cmds.checkbox.shortcut?.(),
+					onClick: () => {
+						cmds.checkbox.run();
+						hideMenu();
+					},
+				},
 				{ separator: true },
 			);
 
@@ -722,6 +734,17 @@ import {
 		// Context menu listener
 		document.addEventListener('contextmenu', onContextMenu as unknown as EventListener);
 
+		// macOS menu bar: Select All is a custom item (see build_menu in lib.rs) so
+		// the accelerator reaches the editor rather than WebKit's page select-all.
+		listen('select-all', () => {
+			const ae = document.activeElement as HTMLElement | null;
+			if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) {
+				(ae as HTMLInputElement).select();
+				return;
+			}
+			cmds.selectAll.run();
+		});
+
 		// View shortcuts handled in-page: Windows WebView2 swallows OS menu
 		// accelerators when the webview has focus (and hijacks Ctrl+= as browser
 		// zoom), so keydown is the one path that behaves identically everywhere.
@@ -759,6 +782,15 @@ import {
 				} else if (k === ',') {
 					e.preventDefault();
 					openSettings();
+				} else if ((k === 'a' || k === 'A') && !e.shiftKey) {
+					// Native menu accelerators swallow Cmd+A on macOS before the webview
+					// sees it (handled via the 'select-all' menu event instead); this
+					// covers Windows/Linux, where no native menu exists. Leave inputs to
+					// the browser so Cmd/Ctrl+A inside the settings fields still works.
+					const t = e.target as HTMLElement | null;
+					if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+					e.preventDefault();
+					cmds.selectAll.run();
 				}
 			} else if (e.altKey && !mod && (k === 'z' || k === 'Z')) {
 				e.preventDefault();

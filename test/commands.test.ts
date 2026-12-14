@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { transformCase } from '../src/lib/commands.ts';
+import { transformCase, toggleCheckboxLine } from '../src/lib/commands.ts';
 
 test('lowercase', () => {
 	assert.equal(transformCase('HeLLo WORLD', 'lowercase'), 'hello world');
@@ -21,4 +21,26 @@ test('propercase capitalizes each word', () => {
 test('propercase leaves the letter after an apostrophe lowercase', () => {
 	assert.equal(transformCase("O'NEIL ISN'T HERE", 'propercase'), "O'neil Isn't Here");
 	assert.equal(transformCase("o'neil", 'propercase'), "O'neil");
+});
+
+test('toggleCheckboxLine turns plain text into an unchecked task', () => {
+	assert.equal(toggleCheckboxLine('buy milk'), '- [ ] buy milk');
+	assert.equal(toggleCheckboxLine(''), '- [ ] ');
+});
+
+test('toggleCheckboxLine converts a bullet into an unchecked task', () => {
+	assert.equal(toggleCheckboxLine('- buy milk'), '- [ ] buy milk');
+	assert.equal(toggleCheckboxLine('* buy milk'), '* [ ] buy milk');
+	assert.equal(toggleCheckboxLine('+ buy milk'), '+ [ ] buy milk');
+});
+
+test('toggleCheckboxLine flips a task between unchecked and checked', () => {
+	assert.equal(toggleCheckboxLine('- [ ] buy milk'), '- [x] buy milk');
+	assert.equal(toggleCheckboxLine('- [x] buy milk'), '- [ ] buy milk');
+	assert.equal(toggleCheckboxLine('- [X] buy milk'), '- [ ] buy milk');
+});
+
+test('toggleCheckboxLine keeps indentation and nested bullets', () => {
+	assert.equal(toggleCheckboxLine('  - [ ] nested'), '  - [x] nested');
+	assert.equal(toggleCheckboxLine('  note'), '  - [ ] note');
 });
